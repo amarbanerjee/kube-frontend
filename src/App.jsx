@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-const CATALOG_URL = API_BASE_URL ? `${API_BASE_URL}/products` : (import.meta.env.VITE_CATALOG_URL || "http://localhost:8001");
-const ORDERS_URL = API_BASE_URL ? `${API_BASE_URL}/orders` : (import.meta.env.VITE_ORDERS_URL || "http://localhost:8002");
-const INVENTORY_URL = API_BASE_URL ? `${API_BASE_URL}/inventory` : (import.meta.env.VITE_INVENTORY_URL || "http://localhost:8003");
+const apiEndpoint = (path, localUrl) => API_BASE_URL === "same-origin"
+  ? path
+  : API_BASE_URL
+    ? `${API_BASE_URL}${path}`
+    : localUrl;
+const CATALOG_URL = apiEndpoint("/products", import.meta.env.VITE_CATALOG_URL || "http://localhost:8001/products");
+const ORDERS_URL = apiEndpoint("/orders", import.meta.env.VITE_ORDERS_URL || "http://localhost:8002/orders");
+const INVENTORY_URL = apiEndpoint("/inventory", import.meta.env.VITE_INVENTORY_URL || "http://localhost:8003/inventory");
 const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 async function getJson(url) {
@@ -145,7 +150,7 @@ export default function App() {
         )}
       </section>
 
-      <footer><span>FIELD SUPPLY CO.</span><span>MADE FOR THE IN-BETWEEN</span><span>LOCAL DEMO · 2026</span></footer>
+      <footer><span>FIELD SUPPLY CO.</span><span>MADE FOR THE IN-BETWEEN</span><span>ONLINE FIELD SHOP · 2026</span></footer>
     </main>
   );
 }
