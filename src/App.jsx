@@ -55,7 +55,7 @@ export default function App() {
     setBusy(product.id);
     setError("");
     try {
-      const response = await fetch(`${ORDERS_URL}/orders`, {
+      const response = await fetch(ORDERS_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: [{ product_id: product.id, quantity }] }),
