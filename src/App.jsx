@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
-const CATALOG_URL = import.meta.env.VITE_CATALOG_URL || "http://localhost:8001";
-const ORDERS_URL = import.meta.env.VITE_ORDERS_URL || "http://localhost:8002";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const CATALOG_URL = API_BASE_URL ? `${API_BASE_URL}/products` : (import.meta.env.VITE_CATALOG_URL || "http://localhost:8001");
+const ORDERS_URL = API_BASE_URL ? `${API_BASE_URL}/orders` : (import.meta.env.VITE_ORDERS_URL || "http://localhost:8002");
+const INVENTORY_URL = API_BASE_URL ? `${API_BASE_URL}/inventory` : (import.meta.env.VITE_INVENTORY_URL || "http://localhost:8003");
 const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 async function getJson(url) {
@@ -13,6 +15,7 @@ async function getJson(url) {
 export default function App() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [inventory, setInventory] = useState({});
   const [quantities, setQuantities] = useState({});
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
@@ -20,12 +23,14 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [productRows, orderRows] = await Promise.all([
-        getJson(`${CATALOG_URL}/products`),
-        getJson(`${ORDERS_URL}/orders`),
+      const [productRows, orderRows, inventoryRows] = await Promise.all([
+        getJson(CATALOG_URL),
+        getJson(ORDERS_URL),
+        getJson(INVENTORY_URL),
       ]);
       setProducts(productRows);
       setOrders(orderRows);
+      setInventory(Object.fromEntries(inventoryRows.map((row) => [row.product_id, row.available])));
       setError("");
     } catch (requestError) {
       setError(`${requestError.message}. Make sure the local APIs are running.`);
@@ -66,7 +71,7 @@ export default function App() {
         <a className="brand" href="#top" aria-label="Field Supply home">
           <span className="brand-mark">F</span><span>FIELD<span className="brand-light">SUPPLY</span></span>
         </a>
-        <div className="topbar-note"><span className="status-dot" /> LOCAL ORDER DESK</div>
+        <div className="topbar-note"><span className="status-dot" /> LIVE ORDER DESK</div>
       </header>
 
       <section className="hero" id="top">
@@ -111,10 +116,11 @@ export default function App() {
                       {[1, 2, 3, 4, 5].map((number) => <option key={number}>{number}</option>)}
                     </select>
                   </label>
-                  <button className="add-button" disabled={busy === product.id} onClick={() => placeOrder(product)}>
-                    {busy === product.id ? "ADDING…" : "ADD TO PACK"}<span aria-hidden="true">↗</span>
+                  <button className="add-button" disabled={busy === product.id || inventory[product.id] === 0} onClick={() => placeOrder(product)}>
+                    {inventory[product.id] === 0 ? "SOLD OUT" : busy === product.id ? "ADDING…" : "ADD TO PACK"}<span aria-hidden="true">↗</span>
                   </button>
                 </div>
+                <p className="stock-note">{inventory[product.id] ?? "—"} available</p>
               </article>
             ))}
           </div>
