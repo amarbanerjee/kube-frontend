@@ -43,13 +43,30 @@ The production static output is generated in `dist/`, which is excluded from Git
 
 ## EKS deployment
 
-The production frontend is deployed as its own Helm release and Kubernetes Service in the `backend` namespace. The existing AWS Load Balancer Controller routes `/` to the frontend and keeps `/products`, `/orders`, and `/inventory` routed to their API services. The browser calls the API through same-origin paths, so the app and API share the ALB hostname.
+The EKS deployment runs the frontend as its own Helm release and Kubernetes Service in the `backend` namespace. The AWS Load Balancer Controller routes `/` to the frontend and keeps `/products`, `/orders`, and `/inventory` routed to their API services. The browser calls the API through same-origin paths, so the app and API share the ALB hostname. The AWS runtime was torn down; follow the Terraform README in the API project to recreate it.
 
-Open the application at:
+The ALB hostname is generated when the ingress is deployed. After redeployment, get the current frontend URL from PowerShell:
 
-<http://k8s-backend-backenda-caf0fc4d2d-2040686079.ap-southeast-2.elb.amazonaws.com/>
+```powershell
+$albHost = kubectl get ingress backend-api -n backend -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+"http://$albHost/"
+```
 
 The frontend chart is in `charts/frontend`; its image is published to the private ECR repository `kube-microservice-dev/frontend` in `ap-southeast-2`. Build with `VITE_API_BASE_URL=same-origin` so browser requests go to the ALB's API paths.
+
+After Terraform recreates ECR and the cluster, build and publish the frontend image, then install the chart:
+
+```powershell
+$region = "ap-southeast-2"
+$registry = "201820368612.dkr.ecr.$region.amazonaws.com"
+$repo = "$registry/kube-microservice-dev/frontend"
+$tag = "dev-$(Get-Date -Format yyyyMMddHHmmss)"
+aws ecr get-login-password --region $region --profile cloudops-todo | docker login --username AWS --password-stdin $registry
+docker build --platform linux/amd64 --build-arg VITE_API_BASE_URL=same-origin -t "kube-frontend:$tag" .
+docker tag "kube-frontend:$tag" "$repo`:$tag"
+docker push "$repo`:$tag"
+helm upgrade --install frontend .\charts\frontend --namespace backend --set image.repository=$repo --set image.tag=$tag --wait
+```
 
 ### Connect kubectl from PowerShell
 
@@ -67,11 +84,13 @@ The kubeconfig uses short-lived credentials from the AWS CLI profile. Refresh yo
 
 ### Connect through the bastion
 
-The bastion already has `kubectl` and a kubeconfig. Start an AWS Systems Manager session from PowerShell:
+Terraform creates and configures the bastion with `kubectl` and a kubeconfig. After infrastructure is applied, get the new session command from the Terraform environment:
 
 ```powershell
-aws ssm start-session --target i-05a13fa4851edcf16 --region ap-southeast-2 --profile cloudops-todo
+terraform output -raw bastion_ssm_command
 ```
+
+Run the printed command from PowerShell to start the AWS Systems Manager session.
 
 Then, in the bastion shell, run:
 
